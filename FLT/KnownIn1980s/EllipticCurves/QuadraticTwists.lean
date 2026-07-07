@@ -348,6 +348,10 @@ theorem c₄_quadraticTwistOf : (E.quadraticTwistOf t n).c₄ = (t ^ 2 - 4 * n) 
   simp only [quadraticTwistOf, c₄, b₂, b₄]
   ring
 
+theorem c₆_quadraticTwistOf : (E.quadraticTwistOf t n).c₆ = (t ^ 2 - 4 * n) ^ 3 * E.c₆ := by
+  simp only [quadraticTwistOf, c₆, b₂, b₄, b₆]
+  ring
+
 theorem Δ_quadraticTwistOf : (E.quadraticTwistOf t n).Δ = (t ^ 2 - 4 * n) ^ 6 * E.Δ := by
   simp only [quadraticTwistOf, Δ, b₂, b₄, b₆, b₈]
   ring
@@ -432,6 +436,27 @@ theorem exists_smul_quadraticTwistBy_eq {θ θ' : L} (hθ : θ ∉ Set.range (al
   simp only [quadraticTwistBy, ht', hn']
   exact E.exists_smul_quadraticTwistOf_eq _ _ b ha
 
+/-- The quadratic twist by a generator `θ` of a separable quadratic extension `L/K` becomes
+isomorphic to `E` after base change to `L`: writing `σ` for the nontrivial element of
+`Gal(L/K)`, the model `quadraticTwistOf` is untwisted by the explicit change of variables
+`(x, y) ↦ ((σθ - θ)²x, (σθ - θ)³y - θa₁(σθ - θ)²x - θa₃(σθ - θ)²)` over `L`. -/
+theorem exists_smul_quadraticTwistBy_baseChange_eq {θ : L}
+    (hθ : θ ∉ Set.range (algebraMap K L)) :
+    ∃ C : VariableChange L, C • (E.quadraticTwistBy θ).baseChange L = E.baseChange L := by
+  obtain ⟨σ, hσ⟩ := Algebra.IsQuadraticExtension.exists_algEquiv_ne_one K L
+  have ht := Algebra.IsQuadraticExtension.algebraMap_trace_eq_add K L hσ θ
+  have hn := Algebra.IsQuadraticExtension.algebraMap_norm_eq_mul K L hσ θ
+  have hu : σ θ - θ ≠ 0 :=
+    sub_ne_zero.mpr (Algebra.IsQuadraticExtension.algEquiv_apply_ne K L hσ hθ)
+  refine ⟨⟨Units.mk0 (σ θ - θ) hu, 0, -θ * algebraMap K L E.a₁,
+    -((σ θ - θ) ^ 2 * θ * algebraMap K L E.a₃)⟩, ?_⟩
+  rw [variableChange_def]
+  ext <;>
+    simp only [quadraticTwistBy, quadraticTwistOf, baseChange, map_a₁, map_a₂, map_a₃, map_a₄,
+      map_a₆, map_sub, map_mul, map_pow, map_ofNat, ht, hn, Units.val_inv_eq_inv_val,
+      Units.val_mk0] <;>
+    field_simp <;> ring
+
 end QuadraticTwistBy
 
 /-- The quadratic twist of an elliptic curve `E` over `K` by a separable quadratic extension
@@ -467,6 +492,7 @@ theorem exists_smul_quadraticTwist_eq_quadraticTwistBy {θ : L}
   E.exists_smul_quadraticTwistBy_eq
     (Algebra.IsQuadraticExtension.exists_notMem_range_algebraMap K L).choose_spec hθ
 
+omit [E.IsElliptic] in
 /-- The quadratic twist becomes isomorphic to `E` after base change to `L`. (Over a field,
 isomorphisms of Weierstrass curves are exactly the admissible changes of variables
 `WeierstrassCurve.VariableChange`, acting via `•`.) The point-level consequences of this
@@ -474,7 +500,8 @@ isomorphism, which is what most applications need, are recorded separately in
 `quadraticTwistPointEquiv` below. -/
 theorem exists_smul_quadraticTwist_baseChange_eq :
     ∃ C : VariableChange L, C • (E.quadraticTwist L).baseChange L = E.baseChange L :=
-  sorry
+  E.exists_smul_quadraticTwistBy_baseChange_eq
+    (Algebra.IsQuadraticExtension.exists_notMem_range_algebraMap K L).choose_spec
 
 /-- Twisting does not change the `j`-invariant, since the curves become isomorphic over `L`. -/
 theorem j_quadraticTwist : (E.quadraticTwist L).j = E.j :=
@@ -496,6 +523,135 @@ theorem exists_smul_quadraticTwist_quadraticTwist_eq :
   rw [hC] at h2
   exact h2
 
+/-- The quadratic twist of `E` by a generator `θ` of a separable quadratic extension `L/K` is
+not isomorphic to `E` over `K`, provided `j(E) ∉ {0, 1728}`. This is the generator-level form
+of `not_exists_smul_quadraticTwist_eq`.
+
+The proof: since `j ∉ {0, 1728}`, both `c₄` and `c₆` are nonzero, and comparing `c₄` and `c₆`
+across a change of variables `C` taking the twist to `E` forces `C.u² = D`, where
+`D = t² - 4n ≠ 0` is the discriminant of the minimal polynomial `X² - tX + n` of `θ`. Away
+from characteristic 2 this makes the discriminant a square, so `θ = (t ± C.u)/2 ∈ K`, a
+contradiction. In characteristic 2 comparing the `a₁`, `a₃` and `a₂` coefficients gives
+`C.u = t`, then `C.r = 0`, then the Artin–Schreier relation `s² + sta₁ + na₁² = 0` with
+`s = C.s`; dividing by `a₁ ≠ 0` (nonzero because `c₄ = a₁⁴ ≠ 0` in characteristic 2) exhibits
+the root `θ = s/a₁` or `θ = s/a₁ + t` of `X² - tX + n` inside `K`, a contradiction. -/
+theorem not_exists_smul_quadraticTwistBy_eq (hj₀ : E.j ≠ 0) (hj₁₇₂₈ : E.j ≠ 1728) {θ : L}
+    (hθ : θ ∉ Set.range (algebraMap K L)) :
+    ¬∃ C : VariableChange K, C • E.quadraticTwistBy θ = E := by
+  rintro ⟨C, hC⟩
+  -- `j ∉ {0, 1728}` makes both `c₄` and `c₆` nonzero
+  have hc₄ : E.c₄ ≠ 0 := fun h ↦ hj₀ (E.j_eq_zero h)
+  have hΔ : E.Δ ≠ 0 := E.isUnit_Δ.ne_zero
+  have hc₆ : E.c₆ ≠ 0 := by
+    intro h
+    apply hj₁₇₂₈
+    simp only [j, Units.val_inv_eq_inv_val, coe_Δ']
+    rw [inv_mul_eq_iff_eq_mul₀ hΔ]
+    linear_combination -E.c_relation + E.c₆ * h
+  have hu0 : (C.u : K) ≠ 0 := C.u.ne_zero
+  -- extract from `hC` how `c₄`, `c₆` and the coefficients `a₁`, `a₂`, `a₃` transform
+  have h4 : (C • E.quadraticTwistBy θ).c₄ = E.c₄ := by rw [hC]
+  have h6 : (C • E.quadraticTwistBy θ).c₆ = E.c₆ := by rw [hC]
+  have h1 : (C • E.quadraticTwistBy θ).a₁ = E.a₁ := by rw [hC]
+  have h2 : (C • E.quadraticTwistBy θ).a₂ = E.a₂ := by rw [hC]
+  have h3 : (C • E.quadraticTwistBy θ).a₃ = E.a₃ := by rw [hC]
+  rw [variableChange_c₄] at h4
+  rw [variableChange_c₆] at h6
+  rw [variableChange_a₁] at h1
+  rw [variableChange_a₂] at h2
+  rw [variableChange_a₃] at h3
+  simp only [quadraticTwistBy, c₄_quadraticTwistOf, c₆_quadraticTwistOf,
+    Units.val_inv_eq_inv_val, inv_pow] at h4 h6
+  simp only [quadraticTwistBy, quadraticTwistOf, Units.val_inv_eq_inv_val, inv_pow]
+    at h1 h2 h3
+  rw [inv_mul_eq_iff_eq_mul₀ (pow_ne_zero 4 hu0)] at h4
+  rw [inv_mul_eq_iff_eq_mul₀ (pow_ne_zero 6 hu0)] at h6
+  rw [inv_mul_eq_iff_eq_mul₀ hu0] at h1
+  rw [inv_mul_eq_iff_eq_mul₀ (pow_ne_zero 2 hu0)] at h2
+  rw [inv_mul_eq_iff_eq_mul₀ (pow_ne_zero 3 hu0)] at h3
+  set u : K := (C.u : K)
+  set t : K := Algebra.trace K L θ
+  set n : K := Algebra.norm K θ
+  have hD0 : t ^ 2 - 4 * n ≠ 0 := Algebra.IsQuadraticExtension.discrim_ne_zero K L hθ
+  -- comparing `c₄` and `c₆` forces `D = u²`, where `D = t² - 4n`
+  have hv4 : (t ^ 2 - 4 * n) ^ 2 = u ^ 4 := mul_right_cancel₀ hc₄ h4
+  have hv6 : (t ^ 2 - 4 * n) ^ 3 = u ^ 6 := mul_right_cancel₀ hc₆ h6
+  have hDu : t ^ 2 - 4 * n = u ^ 2 := by
+    apply mul_left_cancel₀ (pow_ne_zero 2 hD0)
+    linear_combination hv6 - u ^ 2 * hv4
+  obtain ⟨σ, hσ⟩ := Algebra.IsQuadraticExtension.exists_algEquiv_ne_one K L
+  have htL : algebraMap K L t = θ + σ θ :=
+    Algebra.IsQuadraticExtension.algebraMap_trace_eq_add K L hσ θ
+  have hnL : algebraMap K L n = θ * σ θ :=
+    Algebra.IsQuadraticExtension.algebraMap_norm_eq_mul K L hσ θ
+  -- `θ` is a root of its minimal polynomial `X² - tX + n`
+  have hrel : θ ^ 2 = algebraMap K L t * θ - algebraMap K L n := by
+    rw [htL, hnL]; ring
+  rcases eq_or_ne (2 : K) 0 with h2K | h2K
+  · -- characteristic 2: `X² - tX + n` acquires the Artin–Schreier root `C.s/a₁` in `K`
+    have ha₁ : E.a₁ ≠ 0 := by
+      intro h
+      exact hc₄ (by
+        simp only [c₄, b₂, b₄, h]
+        linear_combination (8 * E.a₂ ^ 2 - 24 * E.a₄) * h2K)
+    have ht0 : t ≠ 0 := by
+      intro h
+      apply hD0
+      rw [h]
+      linear_combination -2 * n * h2K
+    have hut : u = t := by
+      apply mul_right_cancel₀ ha₁
+      linear_combination -h1 + C.s * h2K
+    have hr : C.r = 0 := by
+      have hra : C.r * (t * E.a₁) = 0 := by
+        linear_combination h3 - t * E.a₃ * hDu - C.t * h2K + u ^ 2 * E.a₃ * hut
+      exact (mul_eq_zero.mp hra).resolve_right (mul_ne_zero ht0 ha₁)
+    have hAS : C.s ^ 2 + C.s * (t * E.a₁) + n * E.a₁ ^ 2 = 0 := by
+      linear_combination -h2 + E.a₂ * hDu + 3 * hr
+    have hA0 : algebraMap K L E.a₁ ≠ 0 := fun h ↦
+      ha₁ (FaithfulSMul.algebraMap_injective K L (by rw [h, map_zero]))
+    have h2L : (2 : L) = 0 := by
+      have h' := congrArg (algebraMap K L) h2K
+      rwa [map_ofNat, map_zero] at h'
+    have habL : algebraMap K L C.s ^ 2 +
+        algebraMap K L C.s * (algebraMap K L t * algebraMap K L E.a₁) +
+        algebraMap K L n * algebraMap K L E.a₁ ^ 2 = 0 := by
+      have h' := congrArg (algebraMap K L) hAS
+      simpa [map_add, map_mul, map_pow] using h'
+    have key : (algebraMap K L E.a₁ * θ - algebraMap K L C.s) *
+        (algebraMap K L E.a₁ * θ - algebraMap K L C.s -
+          algebraMap K L t * algebraMap K L E.a₁) = 0 := by
+      linear_combination algebraMap K L E.a₁ ^ 2 * hrel + habL +
+        (-(algebraMap K L C.s * algebraMap K L E.a₁ * θ) -
+          algebraMap K L E.a₁ ^ 2 * algebraMap K L n) * h2L
+    rcases mul_eq_zero.mp key with h | h
+    · refine hθ ⟨C.s / E.a₁, ?_⟩
+      simp only [map_div₀]
+      rw [div_eq_iff hA0]
+      linear_combination -h
+    · refine hθ ⟨(C.s + t * E.a₁) / E.a₁, ?_⟩
+      simp only [map_div₀, map_add, map_mul]
+      rw [div_eq_iff hA0]
+      linear_combination -h
+  · -- characteristic ≠ 2: `D = u²` is a square, so `θ = (t ± u)/2` lies in `K`
+    have h2L : (2 : L) ≠ 0 := fun h ↦ h2K (FaithfulSMul.algebraMap_injective K L
+      (by rw [map_ofNat, map_zero, h]))
+    have hDuL : algebraMap K L t ^ 2 - 4 * algebraMap K L n = algebraMap K L u ^ 2 := by
+      have h' := congrArg (algebraMap K L) hDu
+      simpa [map_sub, map_mul, map_pow, map_ofNat] using h'
+    have hfac : (2 * θ - algebraMap K L t - algebraMap K L u) *
+        (2 * θ - algebraMap K L t + algebraMap K L u) = 0 := by
+      linear_combination 4 * hrel + hDuL
+    rcases mul_eq_zero.mp hfac with h | h
+    · refine hθ ⟨(t + u) / 2, ?_⟩
+      simp only [map_div₀, map_add, map_ofNat]
+      rw [div_eq_iff h2L]
+      linear_combination -h
+    · refine hθ ⟨(t - u) / 2, ?_⟩
+      simp only [map_div₀, map_sub, map_ofNat]
+      rw [div_eq_iff h2L]
+      linear_combination -h
+
 /-- If `j(E) ∉ {0, 1728}` (so that the only automorphisms of `E` are `±1`) then the quadratic
 twist is *not* isomorphic to `E` over `K`: twisting by `L/K` is a nontrivial operation. This can
 fail for `j ∈ {0, 1728}`: e.g. for `E : y² = x³ + x` of `j`-invariant `1728` over `K = ℚ(i)`,
@@ -503,7 +659,8 @@ the quadratic twist by any `L = K(d^{1/2})` with `d ∈ (K^×)⁴ ∖ (K^×)²` 
 over `K`, because `E` admits the automorphism `(x, y) ↦ (-x, iy)` of order 4. -/
 theorem not_exists_smul_quadraticTwist_eq (hj₀ : E.j ≠ 0) (hj₁₇₂₈ : E.j ≠ 1728) :
     ¬∃ C : VariableChange K, C • E.quadraticTwist L = E :=
-  sorry
+  E.not_exists_smul_quadraticTwistBy_eq L hj₀ hj₁₇₂₈
+    (Algebra.IsQuadraticExtension.exists_notMem_range_algebraMap K L).choose_spec
 
 /-- Classification of the forms of `E` split by `L/K`, for `j(E) ∉ {0, 1728}`: an elliptic curve
 over `K` which becomes isomorphic to `E` over `L` is isomorphic over `K` either to `E` or to its
@@ -518,6 +675,7 @@ theorem exists_smul_eq_or_exists_smul_eq_quadraticTwist (hj₀ : E.j ≠ 0) (hj�
     (∃ C : VariableChange K, C • E' = E) ∨ ∃ C : VariableChange K, C • E' = E.quadraticTwist L :=
   sorry
 
+omit [E.IsElliptic] in
 /-- The classical formula for the quadratic twist away from characteristic 2. Suppose
 `char K ≠ 2`, so that after completing the square we may assume `E` has the form
 `y² = x³ + a₂x² + a₄x + a₆`, and suppose `L = K(α)` where `α² = d` is a nonsquare in `K` (every
@@ -526,8 +684,35 @@ separable quadratic extension arises this way when `char K ≠ 2`). Then the qua
 theorem quadraticTwist_of_two_ne_zero (h2 : (2 : K) ≠ 0) (ha₁ : E.a₁ = 0) (ha₃ : E.a₃ = 0)
     {d : K} (hd : ¬IsSquare d) {α : L} (hα : α ^ 2 = algebraMap K L d) :
     ∃ C : VariableChange K, C • E.quadraticTwist L =
-      { a₁ := 0, a₂ := d * E.a₂, a₃ := 0, a₄ := d ^ 2 * E.a₄, a₆ := d ^ 3 * E.a₆ } :=
-  sorry
+      { a₁ := 0, a₂ := d * E.a₂, a₃ := 0, a₄ := d ^ 2 * E.a₄, a₆ := d ^ 3 * E.a₆ } := by
+  obtain ⟨σ, hσ⟩ := Algebra.IsQuadraticExtension.exists_algEquiv_ne_one K L
+  have hα' : α ∉ Set.range (algebraMap K L) := by
+    rintro ⟨c, hc⟩
+    exact hd ⟨c, FaithfulSMul.algebraMap_injective K L (by rw [map_mul, hc, ← sq, hα])⟩
+  obtain ⟨C₀, hC₀⟩ := E.exists_smul_quadraticTwist_eq_quadraticTwistBy L hα'
+  have hσα : σ α = -α := by
+    have h0 : (σ α - α) * (σ α + α) = 0 := by
+      have hsq : σ α ^ 2 = α ^ 2 := by rw [← map_pow, hα]; exact σ.commutes d
+      linear_combination hsq
+    rcases mul_eq_zero.mp h0 with h | h
+    · exact absurd (sub_eq_zero.mp h)
+        (Algebra.IsQuadraticExtension.algEquiv_apply_ne K L hσ hα')
+    · exact eq_neg_of_add_eq_zero_left h
+  have ht : Algebra.trace K L α = 0 := by
+    apply FaithfulSMul.algebraMap_injective K L
+    rw [Algebra.IsQuadraticExtension.algebraMap_trace_eq_add K L hσ, hσα, add_neg_cancel,
+      map_zero]
+  have hn : Algebra.norm K α = -d := by
+    apply FaithfulSMul.algebraMap_injective K L
+    rw [Algebra.IsQuadraticExtension.algebraMap_norm_eq_mul K L hσ, hσα, map_neg, ← hα]
+    ring
+  refine ⟨⟨Units.mk0 2 h2, 0, 0, 0⟩ * C₀, ?_⟩
+  rw [mul_smul, hC₀]
+  simp only [quadraticTwistBy, ht, hn]
+  rw [variableChange_def]
+  ext <;>
+    simp only [quadraticTwistOf, Units.val_inv_eq_inv_val, Units.val_mk0, ha₁, ha₃] <;>
+    field_simp <;> ring
 
 /-! ### The isomorphism on points and its Galois anti-equivariance -/
 
